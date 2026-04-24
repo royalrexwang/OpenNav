@@ -107,6 +107,12 @@ class PlanningWidget(ScriptedLoadableModuleWidget, VTKObservationMixin):
             self.advanceButtonAction,
         ) = OpenNavUtils.setupWorkflowToolBar("Planning")
 
+        self.ui.paintButton.clicked.connect(self.paintSelect)
+        self.ui.eraseButton.clicked.connect(self.eraseSkin)
+        self.ui.levelTracingButton.clicked.connect(self.levelTracingSelect)
+        self.ui.islandButton.clicked.connect(self.keepLargestIslandSkin)
+        self.ui.scissorsButton.clicked.connect(self.scissorsSkin)
+
         self.ui.skinThresholdSlider.setValue(30)
         self.ui.skinThresholdSlider.valueChanged.connect(self.updateSkinSegmentationPreview)
         self.ui.skinSmoothingSlider.setValue(3)
@@ -277,6 +283,72 @@ class PlanningWidget(ScriptedLoadableModuleWidget, VTKObservationMixin):
 
         self.tableManager.advanceButton = self.advanceButton
 
+    def paintSelect(self):
+        volume = self.logic.source_volume
+        if not volume:
+            slicer.util.errorDisplay("There is no volume in the scene.")
+            return
+
+        try:
+            segmentation, segmentID = self.logic.prepareSkinSegmentForEditing()
+            self.setUndoRedoObservers(segmentation)
+            self.logic.beginPaintSkin()
+        except Exception as exc:
+            slicer.util.errorDisplay(str(exc))
+
+    def eraseSkin(self):
+        volume = self.logic.source_volume
+        if not volume:
+            slicer.util.errorDisplay("There is no volume in the scene.")
+            return
+
+        try:
+            segmentation, segmentID = self.logic.prepareSkinSegmentForEditing()
+            self.setUndoRedoObservers(segmentation)
+            self.logic.beginEraseSkin()
+        except Exception as exc:
+            slicer.util.errorDisplay(str(exc))
+
+    def levelTracingSelect(self):
+        volume = self.logic.source_volume
+        if not volume:
+            slicer.util.errorDisplay("There is no volume in the scene.")
+            return
+
+        try:
+            segmentation, segmentID = self.logic.prepareSkinSegmentForEditing()
+            self.setUndoRedoObservers(segmentation)
+            self.logic.beginLevelTracingSkin()
+        except Exception as exc:
+            slicer.util.errorDisplay(str(exc))
+
+    def keepLargestIslandSkin(self):
+        volume = self.logic.source_volume
+        if not volume:
+            slicer.util.errorDisplay("There is no volume in the scene.")
+            return
+
+        try:
+            segmentation, segmentID = self.logic.prepareSkinSegmentForEditing()
+            self.setUndoRedoObservers(segmentation)
+            self.logic.keepLargestIslandSkin()
+        except Exception as exc:
+            slicer.util.errorDisplay(str(exc))
+
+    def scissorsSkin(self):
+        volume = self.logic.source_volume
+        if not volume:
+            slicer.util.errorDisplay("There is no volume in the scene.")
+            return
+
+        try:
+            segmentation, segmentID = self.logic.prepareSkinSegmentForEditing()
+            self.setUndoRedoObservers(segmentation)
+            self.logic.beginScissorsSkin()
+        except Exception as exc:
+            slicer.util.errorDisplay(str(exc))
+
+
     def updateSkinSegmentationPreview(self):
         volume = self.logic.source_volume
         if not volume:
@@ -296,44 +368,86 @@ class PlanningWidget(ScriptedLoadableModuleWidget, VTKObservationMixin):
             thresholdMax=self.logic.source_volume.GetImageData().GetScalarRange()[1],
         )
 
+    # def createSkinSegmentation(self):
+    #     volume = self.logic.source_volume
+    #     if not volume:
+    #         slicer.util.errorDisplay("There is no volume in the scene.")
+    #         return
+
+    #     self.logic.setupSkinSegmentationNode()
+    #     self.logic.setupSkinModelNode()
+
+    #     segmentation = self.logic.skin_segmentation
+    #     segment = self.logic.SKIN_SEGMENT
+
+    #     messageBox = qt.QMessageBox(qt.QMessageBox.Information, "Computing", "Computing segmentation", qt.QMessageBox.NoButton)
+    #     messageBox.setStandardButtons(0)
+    #     messageBox.show()
+    #     slicer.app.processEvents()
+    #     messageBox.deleteLater()
+
+    #     self.logic.setEditorTargets(volume, segmentation, segment)
+    #     self.setUndoRedoObservers(segmentation)
+        # Only use a lower threshold and use the max value of volume as upper bound:
+        # self.logic.applySkinSegmentation(
+        #     thresholdMin=self.ui.skinThresholdSlider.value,
+        #     thresholdMax=self.logic.source_volume.GetImageData().GetScalarRange()[1],
+        #     smoothingSize=self.ui.skinSmoothingSlider.value,
+        # )
+        # self.logic.finalizeCurrentSkinSegmentation(
+        # smoothingSize=self.ui.skinSmoothingSlider.value,)
+        # self.logic.endEffect()
+
+        # skinSegment = segmentation.GetSegmentation().GetSegment(segment)
+        # slicer.modules.segmentations.logic().ExportSegmentToRepresentationNode(skinSegment, self.logic.skin_model)
+        # self.logic.skin_model.GetDisplayNode().SetVisibility(True)
+        # self.logic.skin_model.GetDisplayNode().SetColor(177.0 / 255.0, 122.0 / 255.0, 101.0 / 255.0)
+
+        # skinSegment.RemoveRepresentation("Closed surface")
+
+        # OpenNavUtils.centerCam()
+
+        # messageBox.hide()
+
     def createSkinSegmentation(self):
+        """Finalize the current skin segment and create/update the 3D skin model.
+
+        Important: this method does not blindly recompute the skin segment from threshold.
+        It preserves edits made by Paint / Erase / Scissors / Islands. If the skin segment
+        is empty, it falls back to initial threshold segmentation so the Apply button still
+        produces a model in the original workflow.
+        """
         volume = self.logic.source_volume
         if not volume:
             slicer.util.errorDisplay("There is no volume in the scene.")
             return
 
-        self.logic.setupSkinSegmentationNode()
-        self.logic.setupSkinModelNode()
-
-        segmentation = self.logic.skin_segmentation
-        segment = self.logic.SKIN_SEGMENT
-
-        messageBox = qt.QMessageBox(qt.QMessageBox.Information, "Computing", "Computing segmentation", qt.QMessageBox.NoButton)
+        messageBox = qt.QMessageBox(
+            qt.QMessageBox.Information,
+            "Computing",
+            "Computing segmentation",
+            qt.QMessageBox.NoButton,
+        )
         messageBox.setStandardButtons(0)
         messageBox.show()
         slicer.app.processEvents()
-        messageBox.deleteLater()
 
-        self.logic.setEditorTargets(volume, segmentation, segment)
-        self.setUndoRedoObservers(segmentation)
-        # Only use a lower threshold and use the max value of volume as upper bound:
-        self.logic.applySkinSegmentation(
-            thresholdMin=self.ui.skinThresholdSlider.value,
-            thresholdMax=self.logic.source_volume.GetImageData().GetScalarRange()[1],
-            smoothingSize=self.ui.skinSmoothingSlider.value,
-        )
-        self.logic.endEffect()
+        try:
+            segmentation = self.logic.createOrUpdateSkinModelFromCurrentSegment(
+                thresholdMin=self.ui.skinThresholdSlider.value,
+                thresholdMax=self.logic.source_volume.GetImageData().GetScalarRange()[1],
+                smoothingSize=self.ui.skinSmoothingSlider.value,
+                fallbackToThresholdIfEmpty=True,
+            )
+            self.setUndoRedoObservers(segmentation)
+            OpenNavUtils.centerCam()
 
-        skinSegment = segmentation.GetSegmentation().GetSegment(segment)
-        slicer.modules.segmentations.logic().ExportSegmentToRepresentationNode(skinSegment, self.logic.skin_model)
-        self.logic.skin_model.GetDisplayNode().SetVisibility(True)
-        self.logic.skin_model.GetDisplayNode().SetColor(177.0 / 255.0, 122.0 / 255.0, 101.0 / 255.0)
+        except Exception as exc:
+            slicer.util.errorDisplay(str(exc))
 
-        skinSegment.RemoveRepresentation("Closed surface")
-
-        OpenNavUtils.centerCam()
-
-        messageBox.hide()
+        finally:
+            messageBox.hide()
+            messageBox.deleteLater()
 
     def eraseAll(self):
         volume = self.logic.source_volume
@@ -584,6 +698,7 @@ class PlanningLogic(ScriptedLoadableModuleLogic, VTKObservationMixin):
             self.skin_segmentation = node
 
     def setSkinSegmentForEditing(self):
+        self.setupSkinSegmentationNode()
         segment = self.skin_segmentation.GetSegmentation().GetSegment(self.SKIN_SEGMENT)
         segment.SetColor(0, 1, 0)
         self.skin_segmentation.SetDisplayVisibility(True)
@@ -591,6 +706,8 @@ class PlanningLogic(ScriptedLoadableModuleLogic, VTKObservationMixin):
         self.skin_segmentation.GetDisplayNode().SetVisibility3D(False)
 
     def setSkinSegmentFor3DDisplay(self):
+        if not self.skin_segmentation:
+            return
         self.skin_segmentation.SetDisplayVisibility(False)
         self.skin_segmentation.GetDisplayNode().SetVisibility2D(False)
         self.skin_segmentation.GetDisplayNode().SetVisibility3D(False)
@@ -734,80 +851,264 @@ class PlanningLogic(ScriptedLoadableModuleLogic, VTKObservationMixin):
         else:
             return False
 
-    def updateSkinSegmentationPreview(self, thresholdMin=30, thresholdMax=1000):
-        """Update the preview of skin segmentation effects. Be sure to use setEditorTargets
-         beforehand, so the effect is applied correctly.
+    def activateEffect(self, effectName):
+        """Activate a Segment Editor effect and return it."""
 
-        Effects: Threshold
-        """
+        availableEffects = list(self.editor_widget.availableEffectNames())
+        if effectName not in availableEffects:
+            raise RuntimeError(
+                f'Segment Editor effect "{effectName}" is not available. '
+                f"Available effects: {availableEffects}"
+            )
 
-        # Thresholding
+        self.editor_widget.setActiveEffectByName(effectName)
         effect = self.editor_widget.activeEffect()
         if effect is None:
-            self.editor_widget.setActiveEffectByName("Threshold")
-            effect = self.editor_widget.activeEffect()
+            raise RuntimeError(f'Failed to activate Segment Editor effect "{effectName}".')
+        return effect
 
-        effect.setParameter("MinimumThreshold", thresholdMin)
-        effect.setParameter("MaximumThreshold", thresholdMax)
+    def prepareSkinSegmentForEditing(self):
+        """Prepare skin segmentation and skin segment for Segment Editor effects."""
+
+        if not self.source_volume:
+            raise ValueError("Source volume does not exist.")
+
+        self.setupSkinSegmentationNode()
+
+        segmentationNode = self.skin_segmentation
+        segmentID = self.SKIN_SEGMENT
+
+        segmentationNode.SetReferenceImageGeometryParameterFromVolumeNode(self.source_volume)
+
+        displayNode = segmentationNode.GetDisplayNode()
+        if displayNode is None:
+            segmentationNode.CreateDefaultDisplayNodes()
+            displayNode = segmentationNode.GetDisplayNode()
+
+        segmentationNode.SetDisplayVisibility(True)
+        displayNode.SetVisibility2D(True)
+        displayNode.SetVisibility3D(False)
+        displayNode.SetSegmentVisibility(segmentID, True)
+
+        self.editor_node.SetAndObserveSourceVolumeNode(self.source_volume)
+        self.editor_node.SetAndObserveSegmentationNode(segmentationNode)
+        self.editor_widget.setCurrentSegmentID(segmentID)
+
+        return segmentationNode, segmentID
+
+    def skinSegmentHasContent(self):
+        """Return True if the skin segment contains any voxels."""
+
+        if not self.skin_segmentation:
+            return False
+
+        try:
+            import numpy as np
+            array = slicer.util.arrayFromSegmentBinaryLabelmap(
+                self.skin_segmentation,
+                self.SKIN_SEGMENT,
+                self.source_volume,
+            )
+            return array is not None and array.size > 0 and np.max(array) > 0
+        except Exception:
+            # Fallback: try to generate a closed surface and inspect the resulting polydata.
+            try:
+                self.skin_segmentation.CreateClosedSurfaceRepresentation()
+                polyData = vtk.vtkPolyData()
+                success = self.skin_segmentation.GetClosedSurfaceRepresentation(self.SKIN_SEGMENT, polyData)
+                return bool(success and polyData.GetNumberOfPoints() > 0)
+            except Exception:
+                return False
+
+    def updateSkinSegmentationPreview(self, thresholdMin=30, thresholdMax=1000):
+        """Recompute the initial skin segment from threshold.
+
+        This is intended for the threshold slider preview. It overwrites the current
+        skin segment, so do not call it from final Apply if you want to keep manual edits.
+        """
+
+        self.prepareSkinSegmentForEditing()
+
+        effect = self.activateEffect("Threshold")
+        effect.setParameter("MinimumThreshold", str(thresholdMin))
+        effect.setParameter("MaximumThreshold", str(thresholdMax))
         effect.self().onApply()
 
-    def applySkinSegmentation(
+    def beginPaintSkin(self, brushRelativeDiameter=1.5):
+        """Begin Paint effect for skin segmentation."""
+
+        self.prepareSkinSegmentForEditing()
+        effect = self.activateEffect("Paint")
+        effect.setCommonParameter("BrushRelativeDiameter", str(brushRelativeDiameter))
+        return effect
+
+    def beginEraseSkin(self, brushRelativeDiameter=1.5):
+        """Begin Erase effect for skin segmentation."""
+
+        self.prepareSkinSegmentForEditing()
+        effect = self.activateEffect("Erase")
+        effect.setCommonParameter("BrushRelativeDiameter", str(brushRelativeDiameter))
+        effect.setParameter("EraseAllSegments", "0")
+        return effect
+
+    def keepLargestIslandSkin(self):
+        """Keep only the largest connected island in the skin segment."""
+
+        self.prepareSkinSegmentForEditing()
+        effect = self.activateEffect("Islands")
+        effect.setParameter("Operation", "KEEP_LARGEST_ISLAND")
+        effect.self().onApply()
+        self.endEffect()
+
+    def beginScissorsSkin(
+        self,
+        operation="EraseInside",
+        shape="FreeForm",
+        sliceCutMode="Symmetric",
+        sliceCutDepthMm=0.0,
+    ):
+        """Begin Scissors effect for skin segmentation."""
+
+        self.prepareSkinSegmentForEditing()
+        effect = self.activateEffect("Scissors")
+        effect.setParameter("ApplyToAllVisibleSegments", "0")
+        effect.setParameter("Operation", operation)
+        effect.setParameter("Shape", shape)
+        effect.setParameter("SliceCutMode", sliceCutMode)
+        effect.setParameter("SliceCutDepthMm", str(float(sliceCutDepthMm)))
+        return effect
+
+    def beginLevelTracingSkin(self):
+        """Begin Level tracing effect for skin segmentation, if available."""
+
+        self.prepareSkinSegmentForEditing()
+        availableEffects = list(self.editor_widget.availableEffectNames())
+        for effectName in ["Level tracing", "LevelTracing"]:
+            if effectName in availableEffects:
+                return self.activateEffect(effectName)
+
+        raise RuntimeError(
+            "Level tracing effect is not available. "
+            f"Available effects: {availableEffects}"
+        )
+
+    def applyInitialSkinThresholdSegmentation(
         self,
         thresholdMin=30,
         thresholdMax=1000,
         smoothingSize=3,
     ):
-        """Apply skin segmentation effects. Be sure to use setEditorTargets
-         beforehand, so the effect is applied correctly.
+        """Create the initial skin segmentation from threshold.
 
-        Effects: Threshold, close morphologically, remove islands, remove voids, smoothing
+        This function intentionally recomputes the segment. It is useful as a fallback
+        when the segment is empty, but should not be used to finalize manual edits.
         """
-        # Thresholding
-        self.editor_widget.setActiveEffectByName("Threshold")
-        effect = self.editor_widget.activeEffect()
-        effect.setParameter("MinimumThreshold", thresholdMin)
-        effect.setParameter("MaximumThreshold", thresholdMax)
+
+        self.prepareSkinSegmentForEditing()
+
+        effect = self.activateEffect("Threshold")
+        effect.setParameter("MinimumThreshold", str(thresholdMin))
+        effect.setParameter("MaximumThreshold", str(thresholdMax))
         effect.self().onApply()
 
-        # Remove islands
-        # Find largest component
-        self.editor_widget.setActiveEffectByName("Islands")
-        effect = self.editor_widget.activeEffect()
-        effect.setParameterDefault("Operation", "KEEP_LARGEST_ISLAND")
-        effect.self().onApply()
+        self.finalizeCurrentSkinSegmentation(smoothingSize=smoothingSize)
 
-        # Morphological closure
-        self.editor_widget.setActiveEffectByName("Smoothing")
-        effect = self.editor_widget.activeEffect()
-        effect.setParameter("SmoothingMethod", "CLOSING")
-        effect.setParameter("KernelSizeMm", 5)
-        effect.self().onApply()
+    def finalizeCurrentSkinSegmentation(self, smoothingSize=3, keepLargestIsland=True, closingSizeMm=0):
+        """Finalize current skin segment without recomputing threshold.
 
-        # Remove voids
-        self.editor_widget.setActiveEffectByName("Logical operators")
-        effect = self.editor_widget.activeEffect()
-        effect.setParameter("Operation", "INVERT")
-        effect.self().onApply()
+        This keeps manual edits from Paint / Erase / Scissors / Islands.
+        """
 
-        self.editor_widget.setActiveEffectByName("Islands")
-        effect = self.editor_widget.activeEffect()
-        effect.setParameterDefault("Operation", "KEEP_LARGEST_ISLAND")
-        effect.self().onApply()
+        self.prepareSkinSegmentForEditing()
 
-        self.editor_widget.setActiveEffectByName("Logical operators")
-        effect = self.editor_widget.activeEffect()
-        effect.setParameter("Operation", "INVERT")
-        effect.self().onApply()
+        if keepLargestIsland:
+            effect = self.activateEffect("Islands")
+            effect.setParameter("Operation", "KEEP_LARGEST_ISLAND")
+            effect.self().onApply()
 
-        # Smooth
-        if smoothingSize > 0:
-            self.editor_widget.setActiveEffectByName("Smoothing")
-            effect = self.editor_widget.activeEffect()
+        if closingSizeMm and closingSizeMm > 0:
+            effect = self.activateEffect("Smoothing")
+            effect.setParameter("SmoothingMethod", "CLOSING")
+            effect.setParameter("KernelSizeMm", str(closingSizeMm))
+            effect.self().onApply()
+
+        if smoothingSize and smoothingSize > 0:
+            effect = self.activateEffect("Smoothing")
             effect.setParameter("SmoothingMethod", "MEDIAN")
-            effect.setParameter("KernelSizeMm", smoothingSize)
+            effect.setParameter("KernelSizeMm", str(smoothingSize))
             effect.self().onApply()
 
         self.endEffect()
+
+    def exportSkinSegmentToModel(self):
+        """Create or update the skin model from the current skin segment."""
+
+        if not self.skin_segmentation:
+            raise ValueError("Skin segmentation node does not exist.")
+
+        self.setupSkinModelNode()
+
+        segmentationNode = self.skin_segmentation
+        segmentID = self.SKIN_SEGMENT
+
+        if not self.skinSegmentHasContent():
+            raise RuntimeError(
+                "Skin segment is empty. Adjust the threshold or paint the skin segment before applying."
+            )
+
+        # Force closed surface creation/update from the current binary labelmap.
+        segmentationNode.CreateClosedSurfaceRepresentation()
+        polyData = vtk.vtkPolyData()
+        success = segmentationNode.GetClosedSurfaceRepresentation(segmentID, polyData)
+        if not success or polyData.GetNumberOfPoints() == 0:
+            raise RuntimeError(
+                "Failed to create a closed surface from the skin segment. "
+                "The segment may be empty or too small."
+            )
+
+        modelPolyData = vtk.vtkPolyData()
+        modelPolyData.DeepCopy(polyData)
+
+        self.skin_model.SetAndObservePolyData(modelPolyData)
+        self.skin_model.CreateDefaultDisplayNodes()
+        displayNode = self.skin_model.GetDisplayNode()
+        displayNode.SetVisibility(True)
+        displayNode.SetColor(177.0 / 255.0, 122.0 / 255.0, 101.0 / 255.0)
+        displayNode.SetOpacity(1.0)
+
+        return self.skin_model
+
+    def createOrUpdateSkinModelFromCurrentSegment(
+        self,
+        thresholdMin=30,
+        thresholdMax=1000,
+        smoothingSize=3,
+        fallbackToThresholdIfEmpty=True,
+    ):
+        """Finalize current skin segment and create/update the 3D model.
+
+        If the current skin segment already has content, this preserves manual edits.
+        If it is empty and fallbackToThresholdIfEmpty is True, it first creates an
+        initial segmentation from the threshold values.
+        """
+
+        segmentationNode, segmentID = self.prepareSkinSegmentForEditing()
+
+        if not self.skinSegmentHasContent():
+            if not fallbackToThresholdIfEmpty:
+                raise RuntimeError("Skin segment is empty.")
+            self.applyInitialSkinThresholdSegmentation(
+                thresholdMin=thresholdMin,
+                thresholdMax=thresholdMax,
+                smoothingSize=smoothingSize,
+            )
+        else:
+            self.finalizeCurrentSkinSegmentation(smoothingSize=smoothingSize)
+
+        self.exportSkinSegmentToModel()
+        self.setSkinSegmentFor3DDisplay()
+
+        return segmentationNode
 
     def previewTargetSegmentation(self):
         """Preview target segmentation effects. Be sure to use setEditorTargets

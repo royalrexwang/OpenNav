@@ -174,9 +174,9 @@ class PatientsWidget(ScriptedLoadableModuleWidget):
             self.ui.ImportDICOMButton.visible = not slicer.modules.DICOMWidget.browserWidget.isHidden()
             self.ui.dicomPathButton.visible = not slicer.modules.DICOMWidget.browserWidget.isHidden()
             if slicer.modules.DICOMWidget.browserWidget.isHidden():
-                self.ui.DICOMToggleButton.text = "从DICOM添加病例"
+                self.ui.DICOMToggleButton.text = "从 DICOM 添加病例"
             else:
-                self.ui.DICOMToggleButton.text = "Close DICOM Database"
+                self.ui.DICOMToggleButton.text = "关闭 DICOM 数据库"
         else:
             self.ui.ImportDICOMButton.visible = False
             self.ui.dicomPathButton.visible = False

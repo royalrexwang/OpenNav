@@ -61,7 +61,7 @@ def setSliceControllerButtonsVisible(sliceWidget, visible):
     slicer.util.findChild(sliceWidget, "SliceOffsetSlider").spinBoxVisible = False
     setSliceControllerComponentVisible(slicer.util.findChild(sliceWidget, "PinButton"), visible)
     setSliceControllerComponentVisible(slicer.util.findChild(sliceWidget, "ViewLabel"), False)
-    setSliceControllerComponentVisible(slicer.util.findChild(sliceWidget, "FitToWindowToolButton"), visible)
+    setSliceControllerComponentVisible(slicer.util.findChild(sliceWidget, "FitToWindowToolButton"), True)
     setSliceControllerComponentVisible(slicer.util.findChild(sliceWidget, "MaximizeViewButton"), True)
     setSliceControllerComponentVisible(slicer.util.findChild(sliceWidget, "MoreButton"), visible)
 

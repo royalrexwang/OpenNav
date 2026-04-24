@@ -1,16 +1,60 @@
 import weakref
 
+'''
+主流程
+ ├── 病人管理
+ └── 手术规划
+      ├── 皮肤点
+      ├── 目标点
+      ├── 轨迹
+      └── 标记点
+
+解决问题：
+    开发时：用树形结构描述流程，清晰
+    运行时：展开成线性 Step，方便导航
+    跳转时：比较路径差异，减少重复操作
+
+示例：
+    填写账号 → 填写资料 → 确认提交
+
+    子流程：
+    account = Workflow(
+        name="account",
+        setup=lambda: print("进入账号页"),
+        teardown=lambda: print("离开账号页"),
+    )
+
+    profile = Workflow(
+        name="profile",
+        setup=lambda: print("进入资料页"),
+        teardown=lambda: print("离开资料页"),
+    )
+
+    confirm = Workflow(
+        name="confirm",
+        setup=lambda: print("进入确认页"),
+        teardown=lambda: print("离开确认页"),
+    )
+
+    父流程：
+    register = Workflow(
+        name="register",
+        setup=lambda: print("开始注册流程"),
+        teardown=lambda: print("退出注册流程"),
+        nested=(account, profile, confirm),
+    )
+'''
 
 class Step:
     """Contains actions required to enter/exit a single step in the workflow.
-
+    包含在工作流中进入或退出某个单独步骤时所需执行的动作。
     See help(Workflow) for more information.
     """
 
     def __init__(self, names, setups, teardowns, validates):
         self.names = names
         self.setups = setups
-        self.teardowns = teardowns
+        self.teardowns = teardowns # 清理操作 / 收尾处理
         self.validates = validates
         self.nextStep = None
         self.prevStep = None
@@ -23,6 +67,7 @@ class Step:
         return Step((name,), (setup,), (teardown,), (validate,))
 
     def concat(self, other):
+        '''把 Step 拼起来'''
         cls = type(self)
         return cls(
             self.names + other.names,
@@ -33,6 +78,7 @@ class Step:
 
     @staticmethod
     def common_prefix_len(src_seq, dst_seq):
+        """找公共路径"""
         """Find the length of the common prefix of two iterables.
 
         If there is no common prefix, or one of the two iterables is empty, then return 0.
@@ -46,6 +92,7 @@ class Step:
 
     @classmethod
     def transition(cls, src, dst):
+        """跳转"""
         """Find the actions needed to transition from src (source) to dst (destination).
 
         Teardown src, then setup dst.
@@ -147,6 +194,7 @@ class Workflow:
             self.engine().gotoByName(name)
 
     def flatten(self, stack):  # noqa: C901
+        """把树变成线性步骤"""
         if self.widget:
             stack.addWidget(self.widget)
 

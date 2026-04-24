@@ -7,14 +7,14 @@
     <x>0</x>
     <y>0</y>
     <width>587</width>
-    <height>295</height>
+    <height>538</height>
    </rect>
   </property>
   <layout class="QVBoxLayout" name="verticalLayout" stretch="0">
    <item>
     <widget class="QStackedWidget" name="PlanningWidget">
      <property name="currentIndex">
-      <number>3</number>
+      <number>0</number>
      </property>
      <widget class="QWidget" name="PlanningStep1">
       <layout class="QVBoxLayout" name="verticalLayout_planning1">
@@ -32,6 +32,52 @@
           <bool>true</bool>
          </property>
         </widget>
+       </item>
+       <item>
+        <layout class="QHBoxLayout" name="horizontalLayout_4">
+         <item>
+          <widget class="QPushButton" name="paintButton">
+           <property name="text">
+            <string>绘画</string>
+           </property>
+          </widget>
+         </item>
+         <item>
+          <widget class="QPushButton" name="eraseButton">
+           <property name="text">
+            <string>擦除</string>
+           </property>
+          </widget>
+         </item>
+         <item>
+          <widget class="QPushButton" name="levelTracingButton">
+           <property name="text">
+            <string>自动选中</string>
+           </property>
+          </widget>
+         </item>
+         <item>
+          <widget class="QPushButton" name="pushButton_4">
+           <property name="text">
+            <string>PushButton</string>
+           </property>
+          </widget>
+         </item>
+         <item>
+          <widget class="QPushButton" name="islandButton">
+           <property name="text">
+            <string>分离</string>
+           </property>
+          </widget>
+         </item>
+         <item>
+          <widget class="QPushButton" name="scissorsButton">
+           <property name="text">
+            <string>裁切</string>
+           </property>
+          </widget>
+         </item>
+        </layout>
        </item>
        <item>
         <widget class="QLabel" name="skinThresholdLabel">
